@@ -26,6 +26,7 @@ public final class ADConfig {
     public static final ModConfigSpec.IntValue REFRESH_TICKS;
     public static final ModConfigSpec.BooleanValue SCALE_PEACEFUL;
     public static final ModConfigSpec.BooleanValue LOG_EVALUATIONS;
+    public static final ModConfigSpec.DoubleValue REFERENCE_HIT;
 
     // attributes -> variables
     public static final ModConfigSpec.ConfigValue<List<? extends String>> BINDINGS;
@@ -88,9 +89,13 @@ public final class ADConfig {
             + "+ 8 * life_steal + 40 * current_hp_damage "
             + "+ 2 * (projectile_damage - 1) + 2 * (arrow_damage - 1)";
 
+    /**
+     * Applied defence: real effective health, from the game's own mitigation maths, rather
+     * than a guess built out of the raw armour number. {@code effective_health} already folds
+     * in armour, toughness, protection enchantments, resistance and absorption.
+     */
     private static final String DEFAULT_DEFENSE =
-            "SOFTCAP(max_health + ghost_health, 40, 0.5) / 20 "
-            + "* (1 + SOFTCAP(armor, 20, 0.5) / 25 + armor_toughness / 40) "
+            "SOFTCAP(effective_health + ghost_health, 120, 0.4) / 20 "
             + "* (1 + MIN(dodge_chance, 0.75)) "
             + "* (1 + knockback_resistance / 4) "
             + "* (1 + MAX(healing_received - 1, 0) / 4 + overheal / 40)";
@@ -162,6 +167,11 @@ public final class ADConfig {
                 .comment("Also scale non-hostile mobs.")
                 .define("scalePeacefulMobs", false);
         LOG_EVALUATIONS = b.comment("Debug logging. Very noisy.").define("logEvaluations", false);
+        REFERENCE_HIT = b
+                .comment("The hit size used to measure applied defence. Armour sheds a smaller",
+                         "share of a big hit than a small one, so mitigation is only meaningful",
+                         "against a stated damage value; 20 is roughly a heavy modded blow.")
+                .defineInRange("referenceHit", 20.0, 1.0, 1000.0);
         b.pop();
 
         b.comment("Player attribute bindings: 'variable = attribute_id [= fallback]'.",
@@ -180,8 +190,10 @@ public final class ADConfig {
                 .comment("Offensive power. Variables: all [attributes] bindings.")
                 .define("offense", DEFAULT_OFFENSE);
         DEFENSE_EXPRESSION = b
-                .comment("Defensive power. Variables: all [attributes] bindings.",
-                         "To move off raw armour later, reference a different binding here.")
+                .comment("Defensive power. Variables: all [attributes] bindings, plus applied",
+                         "defence: armor_value, armor_mitigation, protection_mitigation,",
+                         "resistance_mitigation, total_mitigation, absorption, effective_health,",
+                         "damage_taken, reference_hit.")
                 .define("defense", DEFAULT_DEFENSE);
         POWER_EXPRESSION = b
                 .comment("Combined score; ~1.0 for an unequipped player.",

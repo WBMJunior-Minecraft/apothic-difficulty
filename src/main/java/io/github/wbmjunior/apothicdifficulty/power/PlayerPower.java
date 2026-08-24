@@ -37,6 +37,8 @@ public final class PlayerPower {
             vars.put(binding.variable(), binding.valueFor(player));
         }
 
+        DefenseMath.contribute(vars, player, ADConfig.REFERENCE_HIT.get());
+
         double offense = ex.offense(vars);
         double defense = ex.defense(vars);
         vars.put("offense", offense);
