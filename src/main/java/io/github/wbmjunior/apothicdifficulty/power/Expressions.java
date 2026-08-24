@@ -31,12 +31,12 @@ public final class Expressions {
     private final Expr accrual;
     private final List<AttributeBinding> bindings;
     private final List<ScalingRule> scalingRules;
-    private final Map<ResourceLocation, ScalingLimit> limits;
+    private final Map<ScalingLimit.Key, ScalingLimit> limits;
 
     private Expressions(Expr offense, Expr defense, Expr power, Expr playerDifficulty,
                         Expr localDifficulty, Expr accrual,
                         List<AttributeBinding> bindings, List<ScalingRule> scalingRules,
-                        Map<ResourceLocation, ScalingLimit> limits) {
+                        Map<ScalingLimit.Key, ScalingLimit> limits) {
         this.offense = offense;
         this.defense = defense;
         this.power = power;
@@ -63,6 +63,7 @@ public final class Expressions {
                 compile(ADConfig.LOCAL_DIFFICULTY_EXPRESSION.get(), "localDifficulty", "0"),
                 compile(ADConfig.ACCRUAL_EXPRESSION.get(), "accrual", "accrued"),
                 bindings, rules, ScalingLimit.parseAll(ADConfig.SCALING_LIMITS.get()));
+        io.github.wbmjunior.apothicdifficulty.tier.TierClassifier.reload();
         ApothicDifficulty.LOGGER.info("Loaded {} attribute bindings and {} mob scaling rules",
                 bindings.size(), rules.size());
     }
@@ -98,9 +99,19 @@ public final class Expressions {
         return scalingRules;
     }
 
-    /** The ceiling for an attribute, or null when it is uncapped. */
-    public ScalingLimit limitFor(ResourceLocation attributeId) {
-        return limits.get(attributeId);
+    /** The ceiling for a tier's attribute, or null when it is uncapped. */
+    public ScalingLimit limitFor(io.github.wbmjunior.apothicdifficulty.tier.MobTier tier,
+                                 ResourceLocation attributeId) {
+        return limits.get(new ScalingLimit.Key(tier, attributeId));
+    }
+
+    /** Every rule that applies to a tier. */
+    public List<ScalingRule> rulesFor(io.github.wbmjunior.apothicdifficulty.tier.MobTier tier) {
+        List<ScalingRule> out = new ArrayList<>();
+        for (ScalingRule rule : scalingRules) {
+            if (rule.tier() == tier) out.add(rule);
+        }
+        return out;
     }
 
     public double offense(Map<String, Double> vars) {

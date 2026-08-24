@@ -16,7 +16,8 @@ import net.minecraft.server.level.ServerPlayer;
 public final class PlayerPower {
 
     /** Snapshot of one player's derived numbers. */
-    public record Snapshot(double offense, double defense, double power, double difficulty, long tick) {}
+    public record Snapshot(double offense, double defense, double power, double difficulty,
+                           double effectiveHealth, long tick) {}
 
     /** Returns a cached snapshot, recomputing if it has expired. */
     public static Snapshot of(ServerPlayer player) {
@@ -60,7 +61,8 @@ public final class PlayerPower {
                     player.getGameProfile().getName(),
                     round(offense), round(defense), round(power), round(difficulty));
         }
-        return new Snapshot(offense, defense, power, difficulty, now);
+        return new Snapshot(offense, defense, power, difficulty,
+                vars.getOrDefault("effective_health", 20.0), now);
     }
 
     /** Advances the stored accumulator. Called once per second per player. */

@@ -29,6 +29,10 @@ public final class ADAttachments {
     public static final Supplier<AttachmentType<Double>> MOB_LEVEL_TYPE = TYPES.register(
             "mob_level", () -> AttachmentType.builder(() -> Double.NaN).serialize(Codec.DOUBLE).build());
 
+    /** The tier a mob was scaled as; kept for commands and debugging. */
+    public static final Supplier<AttachmentType<String>> MOB_TIER_TYPE = TYPES.register(
+            "mob_tier", () -> AttachmentType.builder(() -> "common").serialize(Codec.STRING).build());
+
     public static void register(IEventBus bus) {
         TYPES.register(bus);
     }

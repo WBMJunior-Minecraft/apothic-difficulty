@@ -46,6 +46,9 @@ public final class ADConfig {
     // mob scaling
     public static final ModConfigSpec.ConfigValue<List<? extends String>> MOB_SCALING;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> SCALING_LIMITS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> TIER_THRESHOLDS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> TIER_OVERRIDES;
+    public static final ModConfigSpec.ConfigValue<String> PROMOTION_CHANCE;
     public static final ModConfigSpec.DoubleValue MIN_DIFFICULTY;
     public static final ModConfigSpec.DoubleValue MAX_DIFFICULTY;
 
@@ -103,15 +106,22 @@ public final class ADConfig {
     private static final String DEFAULT_POWER = "SQRT(MAX(offense, 0.1) * MAX(defense, 0.1))";
 
     /** Per-player difficulty: mostly gear power, with a small floor from the accumulator. */
+    /**
+     * Logarithmic rather than linear. Power in a large pack spans orders of magnitude —
+     * stacked gems and accessories put several hundred within reach — and any curve that
+     * flattens leaves the whole top of that range indistinguishable. A log mapping keeps
+     * differentiating forever while compressing the extremes, so it needs no ceiling of its
+     * own; the per-tier limits below do the bounding instead.
+     */
     private static final String DEFAULT_PLAYER_DIFFICULTY =
-            "CLAMP(SOFTCAP(7.0 * MAX(power - 1, 0), 55, 0.30) + accrued, 0, 120)";
+            "MAX(0, 45 * LOG(MAX(power, 1)) + accrued)";
 
     /** What a mob at this spot is worth. Geography still matters, just far less than power. */
     private static final String DEFAULT_LOCAL_DIFFICULTY =
-            "CLAMP(player_difficulty "
-            + "+ 0.001 * distance_from_spawn "
-            + "+ 0.15 * depth_below_64 "
-            + "+ 3 * (local_players - 1), 0, 120)";
+            "MAX(0, player_difficulty "
+            + "+ MIN(0.001 * distance_from_spawn, 25) "
+            + "+ MIN(0.15 * depth_below_64, 20) "
+            + "+ 3 * (local_players - 1))";
 
     /** Slow drift so long-lived worlds still creep up; combat-agnostic by design. */
     private static final String DEFAULT_ACCRUAL = "accrued + 0.0002";
@@ -122,13 +132,36 @@ public final class ADConfig {
      * ceilings in {@code [mob_scaling] limits} then stop it. With the defaults a zombie
      * runs from 20 HP / 3 damage at level 0 to its ceiling of 80 HP / 39 damage at 120.
      */
+    /**
+     * Rules are {@code tier = attribute_id = OPERATION = expression}.
+     *
+     * <p>Commons scale on the difficulty number alone and are meant to be outgrown: quadratic
+     * so the early game stays near vanilla, then stopped by their ceilings. Elites and bosses
+     * instead scale against the player directly — {@code player_effective_health} and
+     * {@code player_offense} are in scope — so they stay proportionate at any power level and
+     * never become either trivial or absurd.
+     */
     private static final List<String> DEFAULT_MOB_SCALING = List.of(
-            "minecraft:generic.max_health = ADD_VALUE = 0.0042 * level^2",
-            "minecraft:generic.attack_damage = ADD_VALUE = 0.0025 * level^2",
-            "minecraft:generic.armor = ADD_VALUE = 0.0006 * level^2",
-            "minecraft:generic.movement_speed = ADD_MULTIPLIED_BASE = MIN(0.0012 * level, 0.15)",
-            "minecraft:generic.knockback_resistance = ADD_VALUE = MIN(0.002 * level, 0.3)",
-            "minecraft:generic.follow_range = ADD_MULTIPLIED_BASE = MIN(0.004 * level, 0.5)"
+            // commons: absolute, capped, outgrown by design
+            "common = minecraft:generic.max_health = ADD_VALUE = 0.00208 * level^2",
+            "common = minecraft:generic.attack_damage = ADD_VALUE = 0.00125 * level^2",
+            "common = minecraft:generic.armor = ADD_VALUE = 0.0003 * level^2",
+            "common = minecraft:generic.movement_speed = ADD_MULTIPLIED_BASE = MIN(0.0012 * level, 0.15)",
+            "common = minecraft:generic.knockback_resistance = ADD_VALUE = MIN(0.002 * level, 0.3)",
+            // elites: a real fight, sized against the player rather than the clock
+            "elite = minecraft:generic.max_health = ADD_VALUE = MAX(0, 10 * player_offense - base_health)",
+            "elite = minecraft:generic.attack_damage = ADD_VALUE = MAX(0, 0.07 * player_effective_health - base_damage)",
+            "elite = minecraft:generic.armor = ADD_VALUE = MIN(0.01 * level, 10)",
+            "elite = minecraft:generic.knockback_resistance = ADD_VALUE = MIN(0.004 * level, 0.6)",
+            // minibosses: the same shape, weightier
+            "miniboss = minecraft:generic.max_health = ADD_VALUE = MAX(0, 20 * player_offense - base_health)",
+            "miniboss = minecraft:generic.attack_damage = ADD_VALUE = MAX(0, 0.09 * player_effective_health - base_damage)",
+            "miniboss = minecraft:generic.armor = ADD_VALUE = MIN(0.02 * level, 14)",
+            "miniboss = minecraft:generic.knockback_resistance = ADD_VALUE = MIN(0.006 * level, 0.8)",
+            // bosses: keep pace indefinitely
+            "boss = minecraft:generic.max_health = ADD_VALUE = MAX(0, 35 * player_offense - base_health)",
+            "boss = minecraft:generic.attack_damage = ADD_VALUE = MAX(0, 0.12 * player_effective_health - base_damage)",
+            "boss = minecraft:generic.armor = ADD_VALUE = MIN(0.03 * level, 18)"
     );
 
     /**
@@ -139,13 +172,41 @@ public final class ADConfig {
      * instead, so a warden does not inherit a warden-sized multiple.
      */
     private static final List<String> DEFAULT_LIMITS = List.of(
-            "minecraft:generic.max_health = 3.0 = 200",
-            "minecraft:generic.attack_damage = 12.0 = 40",
-            "minecraft:generic.armor = 2.0 = 10",
-            "minecraft:generic.armor_toughness = 2.0 = 8",
-            "minecraft:generic.movement_speed = 0.25 = 0.1",
-            "minecraft:generic.knockback_resistance = 1.0 = 0.4",
-            "minecraft:generic.follow_range = 1.0 = 24"
+            // commons stop here; past this point players simply outclass them
+            "common = minecraft:generic.max_health = 3.0 = 200",
+            "common = minecraft:generic.attack_damage = 12.0 = 40",
+            "common = minecraft:generic.armor = 2.0 = 10",
+            "common = minecraft:generic.movement_speed = 0.25 = 0.1",
+            "common = minecraft:generic.knockback_resistance = 1.0 = 0.4",
+            // elites and above are given far more room, since they track the player
+            "elite = minecraft:generic.max_health = 12.0 = 1200",
+            "elite = minecraft:generic.attack_damage = 10.0 = 90",
+            "elite = minecraft:generic.armor = 3.0 = 14",
+            "miniboss = minecraft:generic.max_health = 15.0 = 4000",
+            "miniboss = minecraft:generic.attack_damage = 8.0 = 140",
+            "miniboss = minecraft:generic.armor = 3.0 = 18",
+            "boss = minecraft:generic.max_health = 20.0 = 12000",
+            "boss = minecraft:generic.attack_damage = 6.0 = 220",
+            "boss = minecraft:generic.armor = 3.0 = 22"
+    );
+
+    /**
+     * Tiers are inferred from a mob's own base stats: a mod that ships a 400-health monster
+     * has already declared what it is. The highest tier a mob qualifies for wins.
+     */
+    private static final List<String> DEFAULT_TIER_THRESHOLDS = List.of(
+            "common = 0 = 0",
+            "elite = 60 = 8",
+            "miniboss = 150 = 16",
+            "boss = 400 = 26"
+    );
+
+    /** Explicit classification for mobs whose stat line does not match their role. */
+    private static final List<String> DEFAULT_TIER_OVERRIDES = List.of(
+            "boss = #apothicdifficulty:bosses",
+            "miniboss = #apothicdifficulty:minibosses",
+            "elite = #apothicdifficulty:elites",
+            "common = #apothicdifficulty:commons"
     );
 
     static {
@@ -233,10 +294,31 @@ public final class ADConfig {
                          "becoming a boss: it grows to its ceiling and stops, and player progression",
                          "outpaces it from there. Attributes with no entry are uncapped.")
                 .defineList("limits", DEFAULT_LIMITS, o -> o instanceof String s && s.contains("="));
+        TIER_THRESHOLDS = b
+                .comment("", "Automatic tier detection: 'tier = minBaseHealth = minBaseDamage'.",
+                         "A mob takes the highest tier it qualifies for. Because this reads the mob's",
+                         "own base stats it covers every mod without anyone maintaining a list.")
+                .defineList("tierThresholds", DEFAULT_TIER_THRESHOLDS,
+                        o -> o instanceof String s && s.contains("="));
+        TIER_OVERRIDES = b
+                .comment("", "Explicit tiers: 'tier = entity_id' or 'tier = #entity_tag'.",
+                         "Checked before the thresholds, for mobs whose stat line misrepresents them.")
+                .defineList("tierOverrides", DEFAULT_TIER_OVERRIDES,
+                        o -> o instanceof String s && s.contains("="));
+        PROMOTION_CHANCE = b
+                .comment("", "Chance for a mob to spawn one tier above its classification, as an",
+                         "expression in 'level'. This is the composition lever: at high difficulty the",
+                         "occasional ordinary mob arrives as something that actually deserves attention,",
+                         "which keeps a dangerous world without inflating every stat block.",
+                         "Set to '0' to disable.")
+                .define("promotionChance", "MIN(0.00035 * level, 0.05)");
         MIN_DIFFICULTY = b.comment("Hard floor for local difficulty.")
                 .defineInRange("minDifficulty", 0.0, -10000.0, 10000.0);
-        MAX_DIFFICULTY = b.comment("Hard ceiling for local difficulty.")
-                .defineInRange("maxDifficulty", 120.0, -10000.0, 10000.0);
+        MAX_DIFFICULTY = b
+                .comment("Hard ceiling for local difficulty. Deliberately high: the per-tier limits",
+                         "are what bound mob stats, so difficulty itself is free to keep rising and",
+                         "stay meaningful at the top of the power range.")
+                .defineInRange("maxDifficulty", 1000.0, -10000.0, 10000.0);
         b.pop();
 
         SPEC = b.build();

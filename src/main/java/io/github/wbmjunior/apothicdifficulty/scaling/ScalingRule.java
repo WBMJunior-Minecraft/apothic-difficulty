@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import io.github.wbmjunior.apothicdifficulty.ApothicDifficulty;
 import io.github.wbmjunior.apothicdifficulty.expr.Expr;
+import io.github.wbmjunior.apothicdifficulty.tier.MobTier;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -22,6 +23,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
  */
 public final class ScalingRule {
 
+    private final MobTier tier;
     private final ResourceLocation attributeId;
     private final AttributeModifier.Operation operation;
     private final Expr expression;
@@ -30,7 +32,9 @@ public final class ScalingRule {
     private boolean resolved;
     private Holder<Attribute> holder;
 
-    private ScalingRule(ResourceLocation attributeId, AttributeModifier.Operation operation, Expr expression) {
+    private ScalingRule(MobTier tier, ResourceLocation attributeId,
+                        AttributeModifier.Operation operation, Expr expression) {
+        this.tier = tier;
         this.attributeId = attributeId;
         this.operation = operation;
         this.expression = expression;
@@ -39,27 +43,33 @@ public final class ScalingRule {
                 "scaling/" + attributeId.getNamespace() + "/" + attributeId.getPath().replace('.', '_'));
     }
 
+    /** Parses {@code tier = attribute_id = OPERATION = expression}. */
     public static Optional<ScalingRule> parse(String line) {
-        String[] parts = line.split("=", 3);
-        if (parts.length < 3) {
+        String[] parts = line.split("=", 4);
+        if (parts.length < 4) {
             ApothicDifficulty.LOGGER.warn("Ignoring malformed mob scaling rule: '{}'", line);
             return Optional.empty();
         }
-        ResourceLocation id = ResourceLocation.tryParse(parts[0].trim());
+        MobTier tier = MobTier.byId(parts[0]);
+        if (tier == null) {
+            ApothicDifficulty.LOGGER.warn("Unknown tier '{}' in rule '{}'", parts[0].trim(), line);
+            return Optional.empty();
+        }
+        ResourceLocation id = ResourceLocation.tryParse(parts[1].trim());
         if (id == null) {
             ApothicDifficulty.LOGGER.warn("Bad attribute id in mob scaling rule: '{}'", line);
             return Optional.empty();
         }
         AttributeModifier.Operation op;
         try {
-            op = AttributeModifier.Operation.valueOf(parts[1].trim().toUpperCase(java.util.Locale.ROOT));
+            op = AttributeModifier.Operation.valueOf(parts[2].trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
             ApothicDifficulty.LOGGER.warn("Bad operation '{}' in rule '{}' (expected ADD_VALUE, "
-                    + "ADD_MULTIPLIED_BASE or ADD_MULTIPLIED_TOTAL)", parts[1].trim(), line);
+                    + "ADD_MULTIPLIED_BASE or ADD_MULTIPLIED_TOTAL)", parts[2].trim(), line);
             return Optional.empty();
         }
         try {
-            return Optional.of(new ScalingRule(id, op, Expr.parse(parts[2].trim())));
+            return Optional.of(new ScalingRule(tier, id, op, Expr.parse(parts[3].trim())));
         } catch (Expr.ExprException e) {
             ApothicDifficulty.LOGGER.warn("Bad expression in rule '{}': {}", line, e.getMessage());
             return Optional.empty();
@@ -85,18 +95,20 @@ public final class ScalingRule {
      * <p>Existing modifiers with our id are removed first so that re-application (a mob
      * loaded from disk, or a difficulty re-evaluation) replaces rather than stacks.
      */
-    public boolean apply(LivingEntity mob, double level) {
+    public boolean apply(LivingEntity mob, Map<String, Double> context) {
         Holder<Attribute> h = holder();
         if (h == null) return false;
         AttributeInstance instance = mob.getAttributes().hasAttribute(h) ? mob.getAttribute(h) : null;
         if (instance == null) return false;
 
-        Map<String, Double> vars = new java.util.HashMap<>();
-        vars.put("level", level);
+        Map<String, Double> vars = new java.util.HashMap<>(context);
         vars.put("base_value", instance.getBaseValue());
+        vars.put("base_health", baseOf(mob, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 20));
+        vars.put("base_damage", baseOf(mob, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, 0));
         double amount = expression.eval(vars);
 
-        ScalingLimit limit = io.github.wbmjunior.apothicdifficulty.power.Expressions.get().limitFor(attributeId);
+        ScalingLimit limit = io.github.wbmjunior.apothicdifficulty.power.Expressions.get()
+                .limitFor(tier, attributeId);
         if (limit != null) {
             amount = limit.clamp(amount, instance.getBaseValue());
         }
@@ -113,5 +125,16 @@ public final class ScalingRule {
 
     public ResourceLocation attributeId() {
         return attributeId;
+    }
+
+    public MobTier tier() {
+        return tier;
+    }
+
+    private static double baseOf(LivingEntity mob,
+                                 net.minecraft.core.Holder<Attribute> attribute, double fallback) {
+        if (!mob.getAttributes().hasAttribute(attribute)) return fallback;
+        AttributeInstance instance = mob.getAttribute(attribute);
+        return instance == null ? fallback : instance.getBaseValue();
     }
 }

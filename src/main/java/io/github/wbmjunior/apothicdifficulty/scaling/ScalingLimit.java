@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import io.github.wbmjunior.apothicdifficulty.ApothicDifficulty;
+import io.github.wbmjunior.apothicdifficulty.tier.MobTier;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -31,30 +32,34 @@ public final class ScalingLimit {
         this.absolute = absolute;
     }
 
-    /** Parses {@code attribute_id = multipleOfBase = absoluteMax}. */
-    public static Optional<Map.Entry<ResourceLocation, ScalingLimit>> parse(String line) {
-        String[] parts = line.split("=");
-        if (parts.length < 3) {
+    /** A limit keyed by tier and attribute. */
+    public record Key(MobTier tier, ResourceLocation attributeId) {}
+
+    /** Parses {@code tier = attribute_id = multipleOfBase = absoluteMax}. */
+    public static Optional<Map.Entry<Key, ScalingLimit>> parse(String line) {
+        String[] parts = line.split("=", 4);
+        if (parts.length < 4) {
             ApothicDifficulty.LOGGER.warn("Ignoring malformed scaling limit: '{}'", line);
             return Optional.empty();
         }
-        ResourceLocation id = ResourceLocation.tryParse(parts[0].trim());
-        if (id == null) {
-            ApothicDifficulty.LOGGER.warn("Bad attribute id in scaling limit: '{}'", line);
+        MobTier tier = MobTier.byId(parts[0]);
+        ResourceLocation id = ResourceLocation.tryParse(parts[1].trim());
+        if (tier == null || id == null) {
+            ApothicDifficulty.LOGGER.warn("Bad tier or attribute id in scaling limit: '{}'", line);
             return Optional.empty();
         }
         try {
-            double mult = Double.parseDouble(parts[1].trim());
-            double abs = Double.parseDouble(parts[2].trim());
-            return Optional.of(Map.entry(id, new ScalingLimit(mult, abs)));
+            double mult = Double.parseDouble(parts[2].trim());
+            double abs = Double.parseDouble(parts[3].trim());
+            return Optional.of(Map.entry(new Key(tier, id), new ScalingLimit(mult, abs)));
         } catch (NumberFormatException e) {
             ApothicDifficulty.LOGGER.warn("Bad number in scaling limit '{}'", line);
             return Optional.empty();
         }
     }
 
-    public static Map<ResourceLocation, ScalingLimit> parseAll(List<? extends String> lines) {
-        Map<ResourceLocation, ScalingLimit> out = new HashMap<>();
+    public static Map<Key, ScalingLimit> parseAll(List<? extends String> lines) {
+        Map<Key, ScalingLimit> out = new HashMap<>();
         for (String line : lines) {
             parse(line).ifPresent(e -> out.put(e.getKey(), e.getValue()));
         }

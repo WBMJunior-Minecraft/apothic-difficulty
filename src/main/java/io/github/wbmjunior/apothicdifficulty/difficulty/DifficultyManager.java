@@ -15,18 +15,39 @@ import net.minecraft.world.phys.Vec3;
 public final class DifficultyManager {
 
     /**
+     * The difficulty at a point, together with the player numbers behind it.
+     *
+     * <p>Elite and boss rules size themselves against the player rather than against the
+     * clock, so they need more than the single difficulty figure — the weighted offence and
+     * effective health travel with it.
+     */
+    public record Context(double level, Map<String, Double> vars) {
+        public boolean isEmpty() {
+            return Double.isNaN(level);
+        }
+    }
+
+    /**
      * Local difficulty at a position.
      *
      * <p>Nearby players are combined with an inverse-distance weighting, so the closest
      * player dominates without a distant one counting for nothing.
      */
     public static double localDifficulty(ServerLevel level, Vec3 pos) {
+        return context(level, pos).level();
+    }
+
+    /** Full context: the difficulty plus the player numbers that produced it. */
+    public static Context context(ServerLevel level, Vec3 pos) {
         double radius = ADConfig.SEARCH_RADIUS.get();
         List<ServerPlayer> players = level.getPlayers(p ->
                 !p.isSpectator() && p.position().distanceToSqr(pos) <= radius * radius);
 
         double weightedDifficulty = 0;
         double weightedPower = 0;
+        double weightedOffense = 0;
+        double weightedDefense = 0;
+        double weightedEffectiveHealth = 0;
         double totalWeight = 0;
         double nearest = Double.MAX_VALUE;
 
@@ -37,10 +58,14 @@ public final class DifficultyManager {
             PlayerPower.Snapshot snap = PlayerPower.of(player);
             weightedDifficulty += snap.difficulty() * weight;
             weightedPower += snap.power() * weight;
+            weightedOffense += snap.offense() * weight;
+            weightedDefense += snap.defense() * weight;
+            weightedEffectiveHealth += snap.effectiveHealth() * weight;
             totalWeight += weight;
         }
         if (totalWeight <= 0) {
-            return Double.NaN; // nobody in range: caller leaves the mob alone
+            // Nobody in range: the caller leaves the mob alone.
+            return new Context(Double.NaN, Map.of());
         }
 
         BlockPos spawn = level.getSharedSpawnPos();
@@ -59,8 +84,14 @@ public final class DifficultyManager {
         vars.put("day_time", (double) (level.getDayTime() % 24000L));
         vars.put("world_day", (double) (level.getDayTime() / 24000L));
 
-        double value = Expressions.get().localDifficulty(vars);
-        return clamp(value);
+        double value = clamp(Expressions.get().localDifficulty(vars));
+
+        vars.put("level", value);
+        vars.put("player_offense", weightedOffense / totalWeight);
+        vars.put("player_defense", weightedDefense / totalWeight);
+        vars.put("player_effective_health", weightedEffectiveHealth / totalWeight);
+        vars.put("player_power", weightedPower / totalWeight);
+        return new Context(value, vars);
     }
 
     public static double clamp(double value) {
