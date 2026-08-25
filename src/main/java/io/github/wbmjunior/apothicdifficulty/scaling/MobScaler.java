@@ -32,9 +32,16 @@ public final class MobScaler {
         if (!ADConfig.ENABLED.get()) return Double.NaN;
         if (!(mob.level() instanceof ServerLevel level)) return Double.NaN;
         if (!ADConfig.SCALE_PEACEFUL.get() && isPeaceful(mob)) return Double.NaN;
-        if (mob.hasData(ADAttachments.MOB_LEVEL_TYPE)
-                && !Double.isNaN(mob.getData(ADAttachments.MOB_LEVEL_TYPE))) {
-            return Double.NaN; // already scaled; the value persists across reloads
+        // Already scaled under the current generation: leave it alone. If the generation
+        // has moved on, this mob predates a tuning change and is re-scaled from scratch.
+        int generation = ADConfig.SCALING_GENERATION.get();
+        boolean scaled = mob.hasData(ADAttachments.MOB_LEVEL_TYPE)
+                && !Double.isNaN(mob.getData(ADAttachments.MOB_LEVEL_TYPE));
+        if (scaled) {
+            if (mob.getData(ADAttachments.MOB_GENERATION_TYPE) == generation) {
+                return Double.NaN;
+            }
+            ScalingCleanup.clear(mob);
         }
 
         DifficultyManager.Context context = DifficultyManager.context(level, mob.position());
@@ -84,9 +91,13 @@ public final class MobScaler {
         for (ScalingRule rule : Expressions.get().rulesFor(tier)) {
             if (rule.apply(mob, context.vars())) applied++;
         }
-        mob.setHealth(mob.getMaxHealth());
+        mob.setHealth(Math.min(mob.getHealth() <= 0 ? mob.getMaxHealth() : mob.getHealth(), mob.getMaxHealth()));
+        if (mob.getHealth() <= 0 || mob.getHealth() > mob.getMaxHealth()) {
+            mob.setHealth(mob.getMaxHealth());
+        }
         mob.setData(ADAttachments.MOB_LEVEL_TYPE, context.level());
         mob.setData(ADAttachments.MOB_TIER_TYPE, tier.id());
+        mob.setData(ADAttachments.MOB_GENERATION_TYPE, ADConfig.SCALING_GENERATION.get());
 
         if (ADConfig.LOG_EVALUATIONS.get()) {
             ApothicDifficulty.LOGGER.info("Scaled {} as {} at level {} ({} modifiers, {} HP, {} dmg)",
@@ -95,6 +106,18 @@ public final class MobScaler {
                     Math.round(mob.getMaxHealth()),
                     Math.round(mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)));
         }
+    }
+
+    /** Forces a mob to be re-scaled, discarding whatever it was given before. */
+    public static boolean rescale(Mob mob) {
+        if (!(mob.level() instanceof ServerLevel level)) return false;
+        if (!ADConfig.SCALE_PEACEFUL.get() && isPeaceful(mob)) return false;
+        DifficultyManager.Context context = DifficultyManager.context(level, mob.position());
+        if (context.isEmpty()) return false;
+        ScalingCleanup.clear(mob);
+        MobTier tier = TierClassifier.classify(mob);
+        applyAt(mob, tier, context);
+        return true;
     }
 
     private static boolean isPeaceful(Entity entity) {

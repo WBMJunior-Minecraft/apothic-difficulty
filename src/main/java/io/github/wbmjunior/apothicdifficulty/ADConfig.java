@@ -26,6 +26,7 @@ public final class ADConfig {
     public static final ModConfigSpec.IntValue REFRESH_TICKS;
     public static final ModConfigSpec.BooleanValue SCALE_PEACEFUL;
     public static final ModConfigSpec.BooleanValue LOG_EVALUATIONS;
+    public static final ModConfigSpec.IntValue SCALING_GENERATION;
     public static final ModConfigSpec.DoubleValue REFERENCE_HIT;
     public static final ModConfigSpec.DoubleValue EXPECTED_HIT_FRACTION;
     public static final ModConfigSpec.IntValue MITIGATION_ITERATIONS;
@@ -327,6 +328,14 @@ public final class ADConfig {
                 .comment("Also scale non-hostile mobs.")
                 .define("scalePeacefulMobs", false);
         LOG_EVALUATIONS = b.comment("Debug logging. Very noisy.").define("logEvaluations", false);
+        SCALING_GENERATION = b
+                .comment("Bump this to re-scale mobs that already exist.",
+                         "Mobs are scaled once and then left alone, so a tuning change otherwise",
+                         "reaches new spawns only and the existing population keeps whatever it was",
+                         "given - which after a fix means the old, wrong numbers persist in every",
+                         "chunk already generated. Raising this number marks that population stale;",
+                         "each mob is re-scaled the next time it ticks into range.")
+                .defineInRange("scalingGeneration", 1, 0, 1000000);
         REFERENCE_HIT = b
                 .comment("The hit size used to measure applied defence. Armour sheds a smaller",
                          "share of a big hit than a small one, so mitigation is only meaningful",

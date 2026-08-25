@@ -95,6 +95,27 @@ public final class ADCommand {
                     return 1;
                 })));
 
+        // Rescale: discard existing scaling nearby and redo it under current settings.
+        root.then(Commands.literal("rescale")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(1, 512))
+                        .executes(ctx -> {
+                            CommandSourceStack src = ctx.getSource();
+                            double radius = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "radius");
+                            var pos = src.getPosition();
+                            int done = 0;
+                            for (var entity : src.getLevel().getEntities( (net.minecraft.world.entity.Entity) null,
+                                    new net.minecraft.world.phys.AABB(pos.x-radius, pos.y-radius, pos.z-radius,
+                                            pos.x+radius, pos.y+radius, pos.z+radius),
+                                    e -> e instanceof net.minecraft.world.entity.Mob)) {
+                                if (io.github.wbmjunior.apothicdifficulty.scaling.MobScaler
+                                        .rescale((net.minecraft.world.entity.Mob) entity)) done++;
+                            }
+                            final int count = done;
+                            src.sendSuccess(() -> Component.literal("Re-scaled " + count + " mob(s)."), true);
+                            return 1;
+                        })));
+
         // Reload stays restricted: it recompiles server-side state and is the one
         // subcommand here that changes anything.
         root.then(Commands.literal("reload")

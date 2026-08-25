@@ -57,6 +57,17 @@ public final class ADAttachments {
     public static final Supplier<AttachmentType<String>> MOB_TIER_TYPE = TYPES.register(
             "mob_tier", () -> AttachmentType.builder(() -> "common").serialize(Codec.STRING).build());
 
+    /**
+     * The scaling generation a mob was last scaled under.
+     *
+     * <p>Mobs are scaled once and then left alone, which is cheap but means a mob outlives
+     * the settings that shaped it — a tuning change or a bug fix reaches new spawns only,
+     * while everything already in the world keeps whatever it was given. Stamping the
+     * generation lets a config bump invalidate the old population instead of stranding it.
+     */
+    public static final Supplier<AttachmentType<Integer>> MOB_GENERATION_TYPE = TYPES.register(
+            "mob_generation", () -> AttachmentType.builder(() -> -1).serialize(Codec.INT).build());
+
     public static void register(IEventBus bus) {
         TYPES.register(bus);
     }
