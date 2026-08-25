@@ -33,6 +33,7 @@ public final class ADConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends String>> IGNORED_MODIFIERS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> CURSE_ADJUSTMENTS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> IGNORE_NEGATIVES_ON;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> DIFFICULTY_MULTIPLIERS;
 
     // expressions
     public static final ModConfigSpec.ConfigValue<String> OFFENSE_EXPRESSION;
@@ -117,6 +118,22 @@ public final class ADConfig {
             "minecraft:generic.attack_damage"
     );
 
+    /**
+     * How much the world's own difficulty setting counts.
+     *
+     * <p>Scaling that ignores the vanilla setting leaves the most obvious lever in the game
+     * doing nothing, which is worth avoiding on principle and doubly so here: a server whose
+     * mobs would not calm down when set to easy is what prompted this mod in the first place.
+     *
+     * <p>Peaceful is zero because hostile mobs do not persist there at all.
+     */
+    private static final List<String> DEFAULT_DIFFICULTY_MULTIPLIERS = List.of(
+            "peaceful = 0.0",
+            "easy = 0.6",
+            "normal = 1.0",
+            "hard = 1.35"
+    );
+
     private static final String DEFAULT_OFFENSE =
             "(attack_damage + fire_damage + cold_damage) "
             + "* (1 + MIN(crit_chance, 1) * MAX(crit_damage - 1, 0)) "
@@ -151,10 +168,10 @@ public final class ADConfig {
 
     /** What a mob at this spot is worth. Geography still matters, just far less than power. */
     private static final String DEFAULT_LOCAL_DIFFICULTY =
-            "MAX(0, player_difficulty "
+            "MAX(0, difficulty_multiplier * (player_difficulty "
             + "+ MIN(0.001 * distance_from_spawn, 25) "
             + "+ MIN(0.15 * depth_below_64, 20) "
-            + "+ 3 * (local_players - 1))";
+            + "+ 3 * (local_players - 1)))";
 
     /**
      * A deliberately small drift so a long-lived world creeps up a little, capped hard by
@@ -293,6 +310,12 @@ public final class ADConfig {
                          "easier mobs. Leave empty to take every modifier at face value.")
                 .defineList("ignoreNegativeModifiersOn", DEFAULT_IGNORE_NEGATIVES_ON,
                         o -> o instanceof String);
+        DIFFICULTY_MULTIPLIERS = b
+                .comment("", "Multiplier applied to local difficulty per vanilla difficulty setting.",
+                         "Referenced by expressions as 'difficulty_multiplier'; the raw setting is",
+                         "also available as 'vanilla_difficulty' (0 peaceful to 3 hard).")
+                .defineList("difficultyMultipliers", DEFAULT_DIFFICULTY_MULTIPLIERS,
+                        o -> o instanceof String s && s.contains("="));
         CURSE_ADJUSTMENTS = b
                 .comment("", "Difficulty added when a modifier id is present: 'id_pattern = amount'.",
                          "The counterpart to the list above: having excluded a hardship item from the",
@@ -326,7 +349,8 @@ public final class ADConfig {
         LOCAL_DIFFICULTY_EXPRESSION = b
                 .comment("Difficulty for a mob at a position. Adds: player_difficulty (weighted mean",
                          "of nearby players), power, local_players, distance_from_spawn,",
-                         "depth_below_64, y, moon_phase, day_time, world_day.")
+                         "depth_below_64, y, moon_phase, day_time, world_day,",
+                         "vanilla_difficulty (0-3) and difficulty_multiplier.")
                 .define("localDifficulty", DEFAULT_LOCAL_DIFFICULTY);
         b.pop();
 

@@ -80,6 +80,8 @@ public final class DifficultyManager {
         vars.put("distance_from_spawn", Math.sqrt(dx * dx + dz * dz));
         vars.put("depth_below_64", Math.max(0, 64 - pos.y));
         vars.put("y", pos.y);
+        vars.put("vanilla_difficulty", (double) level.getDifficulty().getId());
+        vars.put("difficulty_multiplier", multiplierFor(level));
         vars.put("moon_phase", (double) level.getMoonPhase());
         vars.put("day_time", (double) (level.getDayTime() % 24000L));
         vars.put("world_day", (double) (level.getDayTime() / 24000L));
@@ -92,6 +94,22 @@ public final class DifficultyManager {
         vars.put("player_effective_health", weightedEffectiveHealth / totalWeight);
         vars.put("player_power", weightedPower / totalWeight);
         return new Context(value, vars);
+    }
+
+    /** The configured multiplier for this world's difficulty setting. */
+    public static double multiplierFor(ServerLevel level) {
+        String name = level.getDifficulty().getSerializedName().toLowerCase(java.util.Locale.ROOT);
+        for (String line : ADConfig.DIFFICULTY_MULTIPLIERS.get()) {
+            String[] parts = line.split("=", 2);
+            if (parts.length < 2) continue;
+            if (!parts[0].trim().toLowerCase(java.util.Locale.ROOT).equals(name)) continue;
+            try {
+                return Double.parseDouble(parts[1].trim());
+            } catch (NumberFormatException e) {
+                return 1.0;
+            }
+        }
+        return 1.0;
     }
 
     public static double clamp(double value) {
