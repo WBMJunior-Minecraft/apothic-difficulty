@@ -38,13 +38,16 @@ public final class ADEvents {
         }
     }
 
-    /** Recompile expressions whenever the config is loaded or edited in place. */
-    @SubscribeEvent
+    /**
+     * Recompile expressions whenever the config is loaded or edited in place.
+     *
+     * <p>Deliberately not annotated: these take mod-bus events, while this class is
+     * registered on the game bus. They are wired up explicitly in the mod constructor.
+     */
     public static void onConfigLoad(net.neoforged.fml.event.config.ModConfigEvent.Loading event) {
         if (event.getConfig().getSpec() == ADConfig.SPEC) Expressions.reload();
     }
 
-    @SubscribeEvent
     public static void onConfigReload(net.neoforged.fml.event.config.ModConfigEvent.Reloading event) {
         if (event.getConfig().getSpec() == ADConfig.SPEC) Expressions.reload();
     }
