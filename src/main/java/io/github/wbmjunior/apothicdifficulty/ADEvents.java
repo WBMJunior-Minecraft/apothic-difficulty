@@ -2,14 +2,22 @@ package io.github.wbmjunior.apothicdifficulty;
 
 import io.github.wbmjunior.apothicdifficulty.power.Expressions;
 import io.github.wbmjunior.apothicdifficulty.power.PlayerPower;
+import io.github.wbmjunior.apothicdifficulty.refinement.RefinementManager;
+import io.github.wbmjunior.apothicdifficulty.refinement.ShardDrops;
+import io.github.wbmjunior.apothicdifficulty.registry.ADAttachments;
 import io.github.wbmjunior.apothicdifficulty.scaling.MobScaler;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
-/** Game-bus hooks: scale mobs as they enter the world, advance accruals once a second. */
+/**
+ * Game-bus hooks: scale mobs as they enter the world, advance accruals once a second, and
+ * keep each player's refinement bonuses attached to them across logins and deaths.
+ */
 public final class ADEvents {
 
     private static int tickCounter = 0;
@@ -36,6 +44,43 @@ public final class ADEvents {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             PlayerPower.tickAccrual(player);
         }
+    }
+
+    /** Heart shards, rolled against the tier the mob was scaled as. */
+    @SubscribeEvent
+    public static void onLivingDrops(LivingDropsEvent event) {
+        ShardDrops.onLivingDrops(event);
+    }
+
+    /**
+     * Refinement bonuses are rebuilt from the stored counts on login rather than trusted
+     * from the save, so that a config edit reaches players who were offline when it happened.
+     */
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            RefinementManager.reconcile(player);
+        }
+    }
+
+    /**
+     * Respawning builds a fresh player and copies only base attribute values across, which
+     * drops every modifier — so the bonuses have to be laid back on here, for a death and for
+     * the trip home from the End alike.
+     *
+     * <p>Health is settled afterwards on purpose. Vanilla has already clamped it against a
+     * maximum that did not yet include these hearts, so a player who returned from the End on
+     * thirty-eight would otherwise arrive on twenty.
+     */
+    @SubscribeEvent
+    public static void onPlayerClone(PlayerEvent.Clone event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        player.setData(ADAttachments.REFINEMENTS_TYPE,
+                event.getOriginal().getData(ADAttachments.REFINEMENTS_TYPE));
+        RefinementManager.reconcile(player);
+        player.setHealth(event.isWasDeath()
+                ? player.getMaxHealth()
+                : Math.min(event.getOriginal().getHealth(), player.getMaxHealth()));
     }
 
     /**

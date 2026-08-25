@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 
 import io.github.wbmjunior.apothicdifficulty.command.ADCommand;
 import io.github.wbmjunior.apothicdifficulty.registry.ADAttachments;
+import io.github.wbmjunior.apothicdifficulty.registry.ADItems;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -27,6 +28,7 @@ public final class ApothicDifficulty {
     public ApothicDifficulty(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, ADConfig.SPEC);
         ADAttachments.register(modBus);
+        ADItems.register(modBus);
         modBus.addListener(ADEvents::onConfigLoad);
         modBus.addListener(ADEvents::onConfigReload);
         NeoForge.EVENT_BUS.register(ADEvents.class);

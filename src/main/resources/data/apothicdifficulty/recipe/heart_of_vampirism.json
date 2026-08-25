@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "apothicdifficulty:heart_shard"
+  },
+  "base": {
+    "item": "apothicdifficulty:dormant_heart"
+  },
+  "addition": {
+    "item": "minecraft:gold_block"
+  },
+  "result": {
+    "count": 1,
+    "id": "apothicdifficulty:heart_of_vampirism"
+  }
+}

@@ -52,6 +52,12 @@ public final class ADCommand {
                     src.sendSuccess(() -> Component.literal(String.format(
                             "  local difficulty %.1f here — %s x%.2f applied, this is what mobs use",
                             local, setting, multiplier)), false);
+                    // The permanent track is folded into the numbers above rather than shown
+                    // beside them, so spell out what is behind that share of the total.
+                    String refined = describeRefinements(target);
+                    if (refined != null) {
+                        src.sendSuccess(() -> Component.literal("  refined: " + refined), false);
+                    }
                     return 1;
                 })));
 
@@ -88,6 +94,18 @@ public final class ADCommand {
 
         event.getDispatcher().register(root);
         ApothicDifficulty.LOGGER.debug("Registered /apothicdifficulty");
+    }
+
+    /** Hearts taken so far, or null when the player has none. */
+    private static String describeRefinements(ServerPlayer player) {
+        var counts = io.github.wbmjunior.apothicdifficulty.refinement.RefinementManager.countsOf(player);
+        if (counts.isEmpty()) return null;
+        return counts.entrySet().stream()
+                .filter(entry -> entry.getValue() > 0)
+                .sorted(java.util.Map.Entry.comparingByKey())
+                .map(entry -> entry.getKey() + " x" + entry.getValue())
+                .reduce((a, b) -> a + ", " + b)
+                .orElse(null);
     }
 
     private ADCommand() {}

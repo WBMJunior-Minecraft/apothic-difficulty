@@ -47,6 +47,12 @@ public final class ADConfig {
     public static final ModConfigSpec.DoubleValue ACCRUAL_MIN;
     public static final ModConfigSpec.DoubleValue ACCRUAL_MAX;
 
+    // permanent player refinements
+    public static final ModConfigSpec.BooleanValue REFINEMENTS_ENABLED;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> REFINEMENTS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> SHARD_DROPS;
+    public static final ModConfigSpec.BooleanValue SHARD_DROPS_NEED_PLAYER_KILL;
+
     // mob scaling
     public static final ModConfigSpec.ConfigValue<List<? extends String>> MOB_SCALING;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> SCALING_LIMITS;
@@ -180,6 +186,42 @@ public final class ADConfig {
      * can ever contribute stays modest next to what gear does.
      */
     private static final String DEFAULT_ACCRUAL = "accrued + 0.0005";
+
+    /**
+     * The permanent track: what each heart is worth, as
+     * {@code item_id = attribute_id = OPERATION = expression}.
+     *
+     * <p>The expression is in {@code count} - how many of that heart the player has taken -
+     * and gives the <em>total</em> bonus rather than the step. That is what puts the shape of
+     * the reward in the pack's hands: linear here, but {@code 20 * (1 - POW(0.97, count))}
+     * would approach twenty and never arrive, and a {@code MIN} caps it outright.
+     *
+     * <p>Warding is capped because vanilla stops reading armour above 30 and a bonus that
+     * silently does nothing is worse than one that visibly stops. The other three have no
+     * ceiling but the attribute's own, which is where the slow, endless part of progression
+     * lives: health runs to 1024, attack damage to 2048.
+     */
+    private static final List<String> DEFAULT_REFINEMENTS = List.of(
+            "heart_of_vitality = minecraft:generic.max_health = ADD_VALUE = 2 * count",
+            "heart_of_might = minecraft:generic.attack_damage = ADD_VALUE = 0.5 * count",
+            "heart_of_warding = minecraft:generic.armor = ADD_VALUE = 0.5 * MIN(count, 20)",
+            "heart_of_vampirism = apothic_attributes:life_steal = ADD_VALUE = 0.01 * count"
+    );
+
+    /**
+     * Shard drops per tier, as {@code tier = chance = count}.
+     *
+     * <p>Deliberately thin at the bottom. A heart costs five shards, so at these rates the
+     * first one is several hundred common kills away and every one after it is bought at the
+     * same price - which is the point of an endless track. Elites and above are where the
+     * grind actually turns over, so the reward follows the risk rather than the clock.
+     */
+    private static final List<String> DEFAULT_SHARD_DROPS = List.of(
+            "common = 0.012 = 1",
+            "elite = 0.08 = 1",
+            "miniboss = 0.30 = 2",
+            "boss = 1.0 = 4"
+    );
 
     /**
      * Scaling is quadratic in level rather than linear, so the early and middle game stay
@@ -363,6 +405,40 @@ public final class ADConfig {
         ACCRUAL_MIN = b.defineInRange("min", 0.0, -10000.0, 10000.0);
         ACCRUAL_MAX = b.comment("Ceiling on the playtime contribution. Kept small on purpose.")
                 .defineInRange("max", 20.0, -10000.0, 10000.0);
+        b.pop();
+
+        b.comment("Permanent stat gains a player buys with heart shards, and keeps.",
+                  "Everything else this mod measures can be taken off again; this is the one",
+                  "track that only goes up. The bonuses are ordinary attribute modifiers, so a",
+                  "refined player reads as a stronger player and the world scales to match.",
+                  "To stop them counting toward difficulty, add 'apothicdifficulty:refinement/*'",
+                  "to [attributes] ignoredModifiers.")
+                .push("refinements");
+        REFINEMENTS_ENABLED = b
+                .comment("Master switch for hearts, shards and their drops.")
+                .define("enabled", true);
+        REFINEMENTS = b
+                .comment("", "'item_id = attribute_id = OPERATION = expression'.",
+                         "The expression is in 'count', the number of that heart the player has",
+                         "consumed, and yields the total bonus rather than the step - so the shape",
+                         "of the reward is yours: '2 * count' is linear, '0.5 * MIN(count, 20)' caps,",
+                         "and '20 * (1 - POW(0.97, count))' approaches twenty without reaching it.",
+                         "A heart whose next step would add nothing is refused rather than eaten.",
+                         "item_id is the path of one of this mod's heart items; lines naming",
+                         "anything else are ignored, as are lines for attributes you do not have.")
+                .defineList("refinements", DEFAULT_REFINEMENTS,
+                        o -> o instanceof String s2 && s2.contains("="));
+        SHARD_DROPS = b
+                .comment("", "Heart shard drops, as 'tier = chance = count'. Chance is 0 to 1.",
+                         "Tiers are the same ones mob scaling uses, so reclassifying a mob moves",
+                         "its drop rate with it and a pack full of new monsters is already covered.",
+                         "Only hostile mobs drop shards.")
+                .defineList("shardDrops", DEFAULT_SHARD_DROPS,
+                        o -> o instanceof String s2 && s2.contains("="));
+        SHARD_DROPS_NEED_PLAYER_KILL = b
+                .comment("", "Require a player to have landed the killing blow. Off means mob farms",
+                         "and environmental deaths pay out too.")
+                .define("shardsRequirePlayerKill", true);
         b.pop();
 
         b.comment("Mob scaling: 'attribute_id = OPERATION = expression'.",

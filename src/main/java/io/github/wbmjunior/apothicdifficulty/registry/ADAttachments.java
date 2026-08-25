@@ -1,5 +1,6 @@
 package io.github.wbmjunior.apothicdifficulty.registry;
 
+import java.util.Map;
 import java.util.function.Supplier;
 
 import com.mojang.serialization.Codec;
@@ -33,6 +34,20 @@ public final class ADAttachments {
     /** Transient cache of a player's derived scores; never saved. */
     public static final Supplier<AttachmentType<PlayerPower.Snapshot>> POWER_CACHE_TYPE = TYPES.register(
             "power_cache", () -> AttachmentType.<PlayerPower.Snapshot>builder(() -> null).build());
+
+    /**
+     * How many of each refinement a player has taken, keyed by item id.
+     *
+     * <p>This is the record of the permanent track, and it is the only record: the attribute
+     * modifiers themselves are rebuilt from these numbers whenever a player loads or
+     * respawns. Copied on death for the same reason the accumulator is — hearts already
+     * spent are not refunded, and dying should not undo them either.
+     */
+    public static final Supplier<AttachmentType<Map<String, Integer>>> REFINEMENTS_TYPE = TYPES.register(
+            "refinements", () -> AttachmentType.<Map<String, Integer>>builder(Map::of)
+                    .serialize(Codec.unboundedMap(Codec.STRING, Codec.INT), map -> !map.isEmpty())
+                    .copyOnDeath()
+                    .build());
 
     /** Difficulty a mob was scaled at; saved so reloaded mobs are not scaled twice. */
     public static final Supplier<AttachmentType<Double>> MOB_LEVEL_TYPE = TYPES.register(

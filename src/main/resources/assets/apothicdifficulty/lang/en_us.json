@@ -1,3 +1,19 @@
 {
+  "item.apothicdifficulty.heart_shard": "Heart Shard",
+  "item.apothicdifficulty.dormant_heart": "Dormant Heart",
+  "item.apothicdifficulty.heart_of_vitality": "Heart of Vitality",
+  "item.apothicdifficulty.heart_of_might": "Heart of Might",
+  "item.apothicdifficulty.heart_of_warding": "Heart of Warding",
+  "item.apothicdifficulty.heart_of_vampirism": "Heart of Vampirism",
+
+  "tooltip.apothicdifficulty.grants": "%1$s %2$s",
+  "tooltip.apothicdifficulty.permanent": "Refined into you. Never lost.",
+  "tooltip.apothicdifficulty.unavailable": "Nothing in this world answers to it.",
+
+  "message.apothicdifficulty.refined": "%1$s refined — %2$s taken",
+  "message.apothicdifficulty.refinement_exhausted": "This heart has nothing left to give you.",
+  "message.apothicdifficulty.refinement_unavailable": "This heart answers to nothing in this world.",
+  "message.apothicdifficulty.refinement_disabled": "Refinement is disabled on this world.",
+
   "commands.apothicdifficulty.reloaded": "Apothic Difficulty expressions reloaded."
 }

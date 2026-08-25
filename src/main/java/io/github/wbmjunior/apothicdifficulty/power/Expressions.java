@@ -64,6 +64,7 @@ public final class Expressions {
                 compile(ADConfig.ACCRUAL_EXPRESSION.get(), "accrual", "accrued"),
                 bindings, rules, ScalingLimit.parseAll(ADConfig.SCALING_LIMITS.get()));
         io.github.wbmjunior.apothicdifficulty.tier.TierClassifier.reload();
+        io.github.wbmjunior.apothicdifficulty.refinement.RefinementManager.reload();
         ApothicDifficulty.LOGGER.info("Loaded {} attribute bindings and {} mob scaling rules",
                 bindings.size(), rules.size());
     }
