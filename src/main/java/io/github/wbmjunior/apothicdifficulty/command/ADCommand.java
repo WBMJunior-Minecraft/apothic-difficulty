@@ -37,11 +37,21 @@ public final class ADCommand {
                     ServerPlayer target = EntityArgument.getPlayer(ctx, "target");
                     PlayerPower.Snapshot snap = PlayerPower.of(target);
                     CommandSourceStack src = ctx.getSource();
+                    // Report the local figure alongside the personal one. The world's
+                    // difficulty setting only enters at the local stage, so showing just the
+                    // player number makes the setting look like it does nothing.
+                    double local = DifficultyManager.localDifficulty(target.serverLevel(), target.position());
+                    double multiplier = DifficultyManager.multiplierFor(target.serverLevel());
+                    String setting = target.serverLevel().getDifficulty().getSerializedName();
                     src.sendSuccess(() -> Component.literal(String.format(
-                            "%s — offense %.2f, defense %.2f, power %.2f, difficulty %.1f (accrued %.2f)",
-                            target.getGameProfile().getName(), snap.offense(), snap.defense(),
-                            snap.power(), snap.difficulty(),
-                            target.getData(ADAttachments.ACCRUED_TYPE))), false);
+                            "%s — offense %.2f, defense %.2f, power %.2f",
+                            target.getGameProfile().getName(), snap.offense(), snap.defense(), snap.power())), false);
+                    src.sendSuccess(() -> Component.literal(String.format(
+                            "  player difficulty %.1f (accrued %.2f) — before the world setting",
+                            snap.difficulty(), target.getData(ADAttachments.ACCRUED_TYPE))), false);
+                    src.sendSuccess(() -> Component.literal(String.format(
+                            "  local difficulty %.1f here — %s x%.2f applied, this is what mobs use",
+                            local, setting, multiplier)), false);
                     return 1;
                 })));
 
