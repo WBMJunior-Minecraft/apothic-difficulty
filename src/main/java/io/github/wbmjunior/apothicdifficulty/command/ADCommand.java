@@ -15,13 +15,22 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
-/** {@code /apothicdifficulty} — inspect what the mod thinks is going on. */
+/**
+ * {@code /apothicdifficulty} — inspect what the mod thinks is going on.
+ *
+ * <p>The lookups are readable by anyone. Difficulty here is derived from a player's own
+ * gear, so letting them see the derivation is the difference between a system that feels
+ * responsive and one that feels capricious. Only {@code reload}, which changes server
+ * state, is restricted.
+ */
 public final class ADCommand {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("apothicdifficulty")
-                .requires(source -> source.hasPermission(2));
+        // Open to everyone: the lookups are read-only and answer the question players
+        // actually have, which is why the mobs around them are as hard as they are. A
+        // difficulty system that cannot be inspected just looks arbitrary.
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("apothicdifficulty");
 
         root.then(Commands.literal("here").executes(ctx -> {
             CommandSourceStack src = ctx.getSource();
@@ -86,7 +95,11 @@ public final class ADCommand {
                     return 1;
                 })));
 
-        root.then(Commands.literal("reload").executes(ctx -> {
+        // Reload stays restricted: it recompiles server-side state and is the one
+        // subcommand here that changes anything.
+        root.then(Commands.literal("reload")
+                .requires(source -> source.hasPermission(2))
+                .executes(ctx -> {
             Expressions.reload();
             ctx.getSource().sendSuccess(() -> Component.literal("Apothic Difficulty expressions reloaded."), true);
             return 1;
