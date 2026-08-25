@@ -114,7 +114,7 @@ public final class ADConfig {
      * own; the per-tier limits below do the bounding instead.
      */
     private static final String DEFAULT_PLAYER_DIFFICULTY =
-            "MAX(0, 45 * LOG(MAX(power, 1)) + accrued)";
+            "MAX(0, 50 * LOG(MAX(power, 1)) + accrued + 15)";
 
     /** What a mob at this spot is worth. Geography still matters, just far less than power. */
     private static final String DEFAULT_LOCAL_DIFFICULTY =
@@ -123,8 +123,13 @@ public final class ADConfig {
             + "+ MIN(0.15 * depth_below_64, 20) "
             + "+ 3 * (local_players - 1))";
 
-    /** Slow drift so long-lived worlds still creep up; combat-agnostic by design. */
-    private static final String DEFAULT_ACCRUAL = "accrued + 0.0002";
+    /**
+     * A deliberately small drift so a long-lived world creeps up a little, capped hard by
+     * {@code [accrual] max}. It is combat-agnostic on purpose: time spent building or
+     * farming counts the same as time spent fighting, which is only fair if the total it
+     * can ever contribute stays modest next to what gear does.
+     */
+    private static final String DEFAULT_ACCRUAL = "accrued + 0.0005";
 
     /**
      * Scaling is quadratic in level rather than linear, so the early and middle game stay
@@ -143,9 +148,9 @@ public final class ADConfig {
      */
     private static final List<String> DEFAULT_MOB_SCALING = List.of(
             // commons: absolute, capped, outgrown by design
-            "common = minecraft:generic.max_health = ADD_VALUE = 0.00208 * level^2",
-            "common = minecraft:generic.attack_damage = ADD_VALUE = 0.00125 * level^2",
-            "common = minecraft:generic.armor = ADD_VALUE = 0.0003 * level^2",
+            "common = minecraft:generic.max_health = ADD_VALUE = 0.020 * level + 0.0018 * level^2",
+            "common = minecraft:generic.attack_damage = ADD_VALUE = 0.012 * level + 0.0011 * level^2",
+            "common = minecraft:generic.armor = ADD_VALUE = 0.004 * level + 0.00025 * level^2",
             "common = minecraft:generic.movement_speed = ADD_MULTIPLIED_BASE = MIN(0.0012 * level, 0.15)",
             "common = minecraft:generic.knockback_resistance = ADD_VALUE = MIN(0.002 * level, 0.3)",
             // elites: a real fight, sized against the player rather than the clock
@@ -278,7 +283,8 @@ public final class ADConfig {
                 .comment("Variables: accrued, power, offense, defense, health, y.")
                 .define("perSecond", DEFAULT_ACCRUAL);
         ACCRUAL_MIN = b.defineInRange("min", 0.0, -10000.0, 10000.0);
-        ACCRUAL_MAX = b.defineInRange("max", 40.0, -10000.0, 10000.0);
+        ACCRUAL_MAX = b.comment("Ceiling on the playtime contribution. Kept small on purpose.")
+                .defineInRange("max", 20.0, -10000.0, 10000.0);
         b.pop();
 
         b.comment("Mob scaling: 'attribute_id = OPERATION = expression'.",
