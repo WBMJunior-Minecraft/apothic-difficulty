@@ -6,6 +6,7 @@ import java.util.Optional;
 import io.github.wbmjunior.apothicdifficulty.ApothicDifficulty;
 import io.github.wbmjunior.apothicdifficulty.expr.Expr;
 import io.github.wbmjunior.apothicdifficulty.tier.MobTier;
+import io.github.wbmjunior.apothicdifficulty.util.BaseStats;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -102,15 +103,19 @@ public final class ScalingRule {
         if (instance == null) return false;
 
         Map<String, Double> vars = new java.util.HashMap<>(context);
-        vars.put("base_value", instance.getBaseValue());
-        vars.put("base_health", baseOf(mob, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 20));
-        vars.put("base_damage", baseOf(mob, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, 0));
+        // Canonical values throughout: a ceiling expressed as a multiple of base is no
+        // ceiling at all if base has already been inflated by whatever rolled this mob.
+        double canonicalBase = BaseStats.of(mob, holder(), instance.getBaseValue());
+        vars.put("base_value", canonicalBase);
+        vars.put("current_base", instance.getBaseValue());
+        vars.put("base_health", BaseStats.of(mob, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 20));
+        vars.put("base_damage", BaseStats.of(mob, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, 0));
         double amount = expression.eval(vars);
 
         ScalingLimit limit = io.github.wbmjunior.apothicdifficulty.power.Expressions.get()
                 .limitFor(tier, attributeId);
         if (limit != null) {
-            amount = limit.clamp(amount, instance.getBaseValue());
+            amount = limit.clamp(amount, canonicalBase);
         }
 
         AttributeModifier existing = instance.getModifier(modifierId);
@@ -131,10 +136,5 @@ public final class ScalingRule {
         return tier;
     }
 
-    private static double baseOf(LivingEntity mob,
-                                 net.minecraft.core.Holder<Attribute> attribute, double fallback) {
-        if (!mob.getAttributes().hasAttribute(attribute)) return fallback;
-        AttributeInstance instance = mob.getAttribute(attribute);
-        return instance == null ? fallback : instance.getBaseValue();
-    }
+
 }

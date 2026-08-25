@@ -12,6 +12,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import io.github.wbmjunior.apothicdifficulty.util.BaseStats;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
@@ -105,8 +106,11 @@ public final class TierClassifier {
             }
         }
 
-        double health = baseValue(entity, Attributes.MAX_HEALTH, 20);
-        double damage = baseValue(entity, Attributes.ATTACK_DAMAGE, 0);
+        // Deliberately the type's own definition. Mods that roll rare variants raise the
+        // instance's base values, and reading those would promote an affixed skeleton to
+        // elite and then scale it against the player on top of the boost it already has.
+        double health = BaseStats.of(entity, Attributes.MAX_HEALTH, 20);
+        double damage = BaseStats.of(entity, Attributes.ATTACK_DAMAGE, 0);
         for (Threshold threshold : thresholds) {
             if (health >= threshold.minHealth() && damage >= threshold.minDamage()) {
                 return threshold.tier();
