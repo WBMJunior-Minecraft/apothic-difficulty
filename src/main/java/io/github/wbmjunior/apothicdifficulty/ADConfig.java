@@ -244,23 +244,23 @@ public final class ADConfig {
     private static final List<String> DEFAULT_MOB_SCALING = List.of(
             // commons: absolute, capped, outgrown by design
             "common = minecraft:generic.max_health = ADD_VALUE = 0.0069 * level + 0.00063 * level^2",
-            "common = minecraft:generic.attack_damage = ADD_VALUE = 0.0069 * level + 0.00063 * level^2",
+            "common = minecraft:generic.attack_damage = ADD_VALUE = 0.0052 * level + 0.00047 * level^2",
             "common = minecraft:generic.armor = ADD_VALUE = 0.004 * level + 0.00025 * level^2",
             "common = minecraft:generic.movement_speed = ADD_MULTIPLIED_BASE = MIN(0.0012 * level, 0.15)",
             "common = minecraft:generic.knockback_resistance = ADD_VALUE = MIN(0.002 * level, 0.3)",
             // elites: a real fight, sized against the player rather than the clock
             "elite = minecraft:generic.max_health = ADD_VALUE = MAX(0, 10 * player_offense - base_health)",
-            "elite = minecraft:generic.attack_damage = ADD_VALUE = MAX(0, 0.07 * player_effective_health - base_damage)",
+            "elite = minecraft:generic.attack_damage = ADD_VALUE = MAX(0, 0.055 * player_effective_health - base_damage)",
             "elite = minecraft:generic.armor = ADD_VALUE = MIN(0.01 * level, 10)",
             "elite = minecraft:generic.knockback_resistance = ADD_VALUE = MIN(0.004 * level, 0.6)",
             // minibosses: the same shape, weightier
             "miniboss = minecraft:generic.max_health = ADD_VALUE = MAX(0, 20 * player_offense - base_health)",
-            "miniboss = minecraft:generic.attack_damage = ADD_VALUE = MAX(0, 0.09 * player_effective_health - base_damage)",
+            "miniboss = minecraft:generic.attack_damage = ADD_VALUE = MAX(0, 0.075 * player_effective_health - base_damage)",
             "miniboss = minecraft:generic.armor = ADD_VALUE = MIN(0.02 * level, 14)",
             "miniboss = minecraft:generic.knockback_resistance = ADD_VALUE = MIN(0.006 * level, 0.8)",
             // bosses: keep pace indefinitely
             "boss = minecraft:generic.max_health = ADD_VALUE = MAX(0, 35 * player_offense - base_health)",
-            "boss = minecraft:generic.attack_damage = ADD_VALUE = MAX(0, 0.12 * player_effective_health - base_damage)",
+            "boss = minecraft:generic.attack_damage = ADD_VALUE = MAX(0, 0.105 * player_effective_health - base_damage)",
             "boss = minecraft:generic.armor = ADD_VALUE = MIN(0.03 * level, 18)"
     );
 
