@@ -9,6 +9,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import io.github.wbmjunior.apothicdifficulty.ADConfig;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /**
@@ -37,7 +38,29 @@ public final class DefenseMath {
         ServerLevel level = player.serverLevel();
         DamageSource source = level.damageSources().generic();
 
+        // Solve for the hit size self-consistently.
+        //
+        // Mitigation is not a property of the player alone: armour sheds a far smaller share
+        // of a large hit than of a small one. Measuring against a fixed reference therefore
+        // answers the wrong question, and answers it in the dangerous direction — a small
+        // reference reports high mitigation, inflates effective health, and the scaling rules
+        // then size mob damage from that inflated figure. The bigger hits that follow are
+        // mitigated far less than assumed, so a well-armoured player takes drastically more
+        // than the maths predicted, and every point of health makes it worse.
+        //
+        // Instead, find the fixed point: the hit a player will actually face is a fraction of
+        // their own effective health, and their mitigation must be measured at that size. A
+        // few damped iterations converge quickly and remove the feedback entirely.
         float ref = (float) Math.max(1.0, referenceHit);
+        double fraction = ADConfig.EXPECTED_HIT_FRACTION.get();
+        int iterations = ADConfig.MITIGATION_ITERATIONS.get();
+        for (int i = 0; i < iterations; i++) {
+            double mitigated = mitigate(player, source, level, ref);
+            double effective = (player.getMaxHealth() + player.getAbsorptionAmount())
+                    / Math.max(0.01, mitigated / ref);
+            double target = fraction * effective;
+            ref = (float) Math.max(1.0, ref + 0.5 * (target - ref));
+        }
         // Filtered, so an item whose whole purpose is to debuff the wearer cannot make
         // them register as weak and earn gentler mobs.
         float armor = (float) ModifierFilter.valueExcludingIgnored(player, Attributes.ARMOR);
@@ -74,6 +97,18 @@ public final class DefenseMath {
         vars.put("effective_health", effectiveHealth);
         vars.put("damage_taken", afterResist);
         vars.put("reference_hit", (double) ref);
+    }
+
+    /** Damage surviving armour, protection and resistance for a hit of this size. */
+    private static double mitigate(ServerPlayer player, DamageSource source, ServerLevel level, float hit) {
+        float armor = (float) ModifierFilter.valueExcludingIgnored(player, Attributes.ARMOR);
+        float toughness = (float) ModifierFilter.valueExcludingIgnored(player, Attributes.ARMOR_TOUGHNESS);
+        float afterArmor = ALCombatRules.getDamageAfterArmor(player, source, hit, armor, toughness);
+        float protPoints = EnchantmentHelper.getDamageProtection(level, player, source);
+        float afterProt = ALCombatRules.getDamageAfterProtection(player, source, afterArmor, protPoints);
+        MobEffectInstance effect = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
+        double resistance = effect == null ? 0 : Math.min(1.0, 0.2 * (effect.getAmplifier() + 1));
+        return afterProt * (1 - resistance);
     }
 
     private DefenseMath() {}

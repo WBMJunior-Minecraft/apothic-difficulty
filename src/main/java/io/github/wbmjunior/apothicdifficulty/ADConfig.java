@@ -27,6 +27,8 @@ public final class ADConfig {
     public static final ModConfigSpec.BooleanValue SCALE_PEACEFUL;
     public static final ModConfigSpec.BooleanValue LOG_EVALUATIONS;
     public static final ModConfigSpec.DoubleValue REFERENCE_HIT;
+    public static final ModConfigSpec.DoubleValue EXPECTED_HIT_FRACTION;
+    public static final ModConfigSpec.IntValue MITIGATION_ITERATIONS;
 
     // attributes -> variables
     public static final ModConfigSpec.ConfigValue<List<? extends String>> BINDINGS;
@@ -330,6 +332,17 @@ public final class ADConfig {
                          "share of a big hit than a small one, so mitigation is only meaningful",
                          "against a stated damage value; 20 is roughly a heavy modded blow.")
                 .defineInRange("referenceHit", 20.0, 1.0, 1000.0);
+        EXPECTED_HIT_FRACTION = b
+                .comment("The share of a player's effective health that one incoming hit is",
+                         "assumed to represent. Mitigation is measured at the resulting hit size",
+                         "rather than at a fixed reference, because armour sheds far less of a big",
+                         "hit than a small one - and measuring small would overstate effective",
+                         "health, which the scaling rules would then answer with bigger hits.",
+                         "Roughly the midpoint of the elite and boss damage coefficients.")
+                .defineInRange("expectedHitFraction", 0.10, 0.001, 1.0);
+        MITIGATION_ITERATIONS = b
+                .comment("Damped iterations used to settle on that hit size. Converges in three")
+                .defineInRange("mitigationIterations", 4, 1, 20);
         b.pop();
 
         b.comment("Player attribute bindings: 'variable = attribute_id [= fallback]'.",
