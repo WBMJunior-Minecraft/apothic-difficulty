@@ -1,5 +1,6 @@
 package io.github.wbmjunior.apothicdifficulty;
 
+import io.github.wbmjunior.apothicdifficulty.diagnostic.DamageProbe;
 import io.github.wbmjunior.apothicdifficulty.power.Expressions;
 import io.github.wbmjunior.apothicdifficulty.power.PlayerPower;
 import io.github.wbmjunior.apothicdifficulty.refinement.RefinementManager;
@@ -7,9 +8,12 @@ import io.github.wbmjunior.apothicdifficulty.refinement.ShardDrops;
 import io.github.wbmjunior.apothicdifficulty.registry.ADAttachments;
 import io.github.wbmjunior.apothicdifficulty.scaling.MobScaler;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -44,6 +48,24 @@ public final class ADEvents {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             PlayerPower.tickAccrual(player);
         }
+    }
+
+
+    /**
+     * Damage bookkeeping for {@code /apothicdifficulty lasthit}.
+     *
+     * <p>LOWEST priority is the whole point of the incoming hook: it has to observe the
+     * amount after every other mod has had its say, so that the gap between that and the
+     * attack's original amount attributes the inflation to other mods rather than to us.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        DamageProbe.onIncoming(event);
+    }
+
+    @SubscribeEvent
+    public static void onDamageTaken(LivingDamageEvent.Post event) {
+        DamageProbe.onPost(event);
     }
 
     /** Heart shards, rolled against the tier the mob was scaled as. */
@@ -95,6 +117,11 @@ public final class ADEvents {
 
     public static void onConfigReload(net.neoforged.fml.event.config.ModConfigEvent.Reloading event) {
         if (event.getConfig().getSpec() == ADConfig.SPEC) Expressions.reload();
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        DamageProbe.forget(event.getEntity().getUUID());
     }
 
     private ADEvents() {}

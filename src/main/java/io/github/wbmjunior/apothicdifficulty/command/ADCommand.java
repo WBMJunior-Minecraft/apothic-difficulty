@@ -3,6 +3,7 @@ package io.github.wbmjunior.apothicdifficulty.command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 import io.github.wbmjunior.apothicdifficulty.ApothicDifficulty;
+import io.github.wbmjunior.apothicdifficulty.diagnostic.DamageProbe;
 import io.github.wbmjunior.apothicdifficulty.difficulty.DifficultyManager;
 import io.github.wbmjunior.apothicdifficulty.power.Expressions;
 import io.github.wbmjunior.apothicdifficulty.power.PlayerPower;
@@ -118,6 +119,14 @@ public final class ADCommand {
 
         // Reload stays restricted: it recompiles server-side state and is the one
         // subcommand here that changes anything.
+        // Reading back a hit you just took is the one diagnostic a player cannot get any
+        // other way: the mob's attack_damage attribute is visible, but what multiplied it
+        // on the way in is not.
+        root.then(Commands.literal("lasthit")
+                .executes(ctx -> reportHits(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                .then(Commands.argument("target", EntityArgument.player())
+                        .executes(ctx -> reportHits(ctx.getSource(), EntityArgument.getPlayer(ctx, "target")))));
+
         root.then(Commands.literal("reload")
                 .requires(source -> source.hasPermission(2))
                 .executes(ctx -> {
@@ -131,6 +140,38 @@ public final class ADCommand {
     }
 
     /** Hearts taken so far, or null when the player has none. */
+    /**
+     * Prints the recorded hits newest first. The line that matters is the middle one: if
+     * "after other mods" differs from "raw", something outside this mod is multiplying the
+     * attack, and the ratio names how much.
+     */
+    private static int reportHits(CommandSourceStack src, ServerPlayer target) {
+        var hits = DamageProbe.recent(target.getUUID());
+        if (hits.isEmpty()) {
+            src.sendSuccess(() -> Component.literal(
+                    target.getGameProfile().getName() + " has taken no damage since the server started."), false);
+            return 0;
+        }
+        src.sendSuccess(() -> Component.literal(
+                "Last " + hits.size() + " hits on " + target.getGameProfile().getName() + ":"), false);
+        int n = 0;
+        for (DamageProbe.Hit hit : hits) {
+            final int index = ++n;
+            src.sendSuccess(() -> Component.literal(String.format(
+                    "  %d. %s (%s)", index, hit.attacker(), hit.damageType())), false);
+            src.sendSuccess(() -> Component.literal(String.format(
+                    "     raw %.2f -> after other mods %.2f (x%.2f) -> dealt %.2f",
+                    hit.raw(), hit.afterOtherMods(), hit.inflation(), hit.finalDamage())), false);
+            src.sendSuccess(() -> Component.literal(String.format(
+                    "     mitigated: armor %.2f, enchants %.2f, effects %.2f, absorption %.2f, innate %.2f",
+                    hit.armor(), hit.enchantments(), hit.mobEffects(),
+                    hit.absorption(), hit.innateResistance())), false);
+            src.sendSuccess(() -> Component.literal(String.format(
+                    "     health %.1f -> %.1f", hit.healthBefore(), hit.healthAfter())), false);
+        }
+        return 1;
+    }
+
     private static String describeRefinements(ServerPlayer player) {
         var counts = io.github.wbmjunior.apothicdifficulty.refinement.RefinementManager.countsOf(player);
         if (counts.isEmpty()) return null;
