@@ -243,8 +243,8 @@ public final class ADConfig {
      */
     private static final List<String> DEFAULT_MOB_SCALING = List.of(
             // commons: absolute, capped, outgrown by design
-            "common = minecraft:generic.max_health = ADD_VALUE = 0.020 * level + 0.0018 * level^2",
-            "common = minecraft:generic.attack_damage = ADD_VALUE = 0.012 * level + 0.0011 * level^2",
+            "common = minecraft:generic.max_health = ADD_VALUE = 0.012 * level + 0.0011 * level^2",
+            "common = minecraft:generic.attack_damage = ADD_VALUE = 0.006 * level + 0.00055 * level^2",
             "common = minecraft:generic.armor = ADD_VALUE = 0.004 * level + 0.00025 * level^2",
             "common = minecraft:generic.movement_speed = ADD_MULTIPLIED_BASE = MIN(0.0012 * level, 0.15)",
             "common = minecraft:generic.knockback_resistance = ADD_VALUE = MIN(0.002 * level, 0.3)",
