@@ -17,9 +17,18 @@ public final class ADAttachments {
     public static final DeferredRegister<AttachmentType<?>> TYPES =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, ApothicDifficulty.MOD_ID);
 
-    /** Persistent per-player accumulator referenced by expressions as {@code accrued}. */
+    /**
+     * Persistent per-player accumulator referenced by expressions as {@code accrued}.
+     *
+     * <p>Copied on death: it represents time invested in the world, which dying does not
+     * undo. Without this a death silently resets the value, and on a server where deaths are
+     * routine it would never accumulate at all.
+     */
     public static final Supplier<AttachmentType<Double>> ACCRUED_TYPE = TYPES.register(
-            "accrued", () -> AttachmentType.builder(() -> 0.0).serialize(Codec.DOUBLE).build());
+            "accrued", () -> AttachmentType.builder(() -> 0.0)
+                    .serialize(Codec.DOUBLE)
+                    .copyOnDeath()
+                    .build());
 
     /** Transient cache of a player's derived scores; never saved. */
     public static final Supplier<AttachmentType<PlayerPower.Snapshot>> POWER_CACHE_TYPE = TYPES.register(
