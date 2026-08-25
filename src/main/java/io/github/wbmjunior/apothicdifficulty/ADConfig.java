@@ -173,12 +173,12 @@ public final class ADConfig {
      * own; the per-tier limits below do the bounding instead.
      */
     private static final String DEFAULT_PLAYER_DIFFICULTY =
-            "MAX(0, 50 * LOG(MAX(power, 1)) + accrued + 15)";
+            "MAX(0, 38 * LOG(MAX(power, 1)) + accrued + 6)";
 
     /** What a mob at this spot is worth. Geography still matters, just far less than power. */
     private static final String DEFAULT_LOCAL_DIFFICULTY =
             "MAX(0, difficulty_multiplier * (player_difficulty "
-            + "+ MIN(0.001 * distance_from_spawn, 25) "
+            + "+ MIN(0.001 * distance_from_spawn, 12) "
             + "+ MIN(0.15 * depth_below_64, 20) "
             + "+ 3 * (local_players - 1)))";
 
@@ -243,7 +243,7 @@ public final class ADConfig {
      */
     private static final List<String> DEFAULT_MOB_SCALING = List.of(
             // commons: absolute, capped, outgrown by design
-            "common = minecraft:generic.max_health = ADD_VALUE = 0.012 * level + 0.0011 * level^2",
+            "common = minecraft:generic.max_health = ADD_VALUE = 0.006 * level + 0.00055 * level^2",
             "common = minecraft:generic.attack_damage = ADD_VALUE = 0.006 * level + 0.00055 * level^2",
             "common = minecraft:generic.armor = ADD_VALUE = 0.004 * level + 0.00025 * level^2",
             "common = minecraft:generic.movement_speed = ADD_MULTIPLIED_BASE = MIN(0.0012 * level, 0.15)",
