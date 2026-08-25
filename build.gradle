@@ -97,6 +97,10 @@ configurations {
 }
 
 dependencies {
+    // Required dependency, compiled against so its combat maths can be called directly
+    // instead of reimplemented. Swap for Maven coordinates when publishing.
+    compileOnly files('libs/ApothicAttributes-1.21.1-2.9.1.jar')
+
     // Specify the version of Minecraft to use.
     // Depending on the plugin applied there are several options. We will assume you applied the userdev plugin as shown above.
     // The group for userdev is net.neoforged, the module name is neoforge, and the version is the same as the neoforge version.

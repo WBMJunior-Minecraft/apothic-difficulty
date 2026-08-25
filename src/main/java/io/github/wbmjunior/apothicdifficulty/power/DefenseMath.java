@@ -2,23 +2,27 @@ package io.github.wbmjunior.apothicdifficulty.power;
 
 import java.util.Map;
 
+import dev.shadowsoffire.apothic_attributes.api.ALCombatRules;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /**
  * Applied defence: what a player's gear is actually worth against an incoming hit.
  *
- * <p>The armour <em>attribute</em> is not damage reduction. Vanilla mitigation depends on
- * armour and toughness together and on the size of the hit — twenty armour points shed a far
- * smaller share of a big hit than of a small one — and protection enchantments, resistance
- * and absorption all apply afterwards. This runs the real {@link CombatRules} maths against a
- * reference hit so expressions can talk about mitigation and effective health directly
- * instead of approximating from raw armour.
+ * <p>The armour <em>attribute</em> is not damage reduction. Mitigation depends on armour and
+ * toughness together and on the size of the hit, and protection, resistance and absorption
+ * all apply afterwards.
+ *
+ * <p>The maths is deferred to {@link ALCombatRules} rather than to vanilla's
+ * {@code CombatRules}, because Apothic Attributes <em>replaces</em> the armour and protection
+ * formulas with its own configurable expressions and folds in its pierce and shred
+ * attributes. Vanilla's version would give an answer that no longer matches what the game
+ * does, and would silently drift further apart the moment a pack edits those expressions.
  */
 public final class DefenseMath {
 
@@ -37,17 +41,12 @@ public final class DefenseMath {
         float armor = (float) player.getAttributeValue(Attributes.ARMOR);
         float toughness = (float) player.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
 
-        // Armour + toughness, using the game's own curve.
-        float afterArmor = CombatRules.getDamageAfterAbsorb(player, ref, source, armor, toughness);
+        // Armour and toughness, through Apothic Attributes' own (configurable) curve.
+        float afterArmor = ALCombatRules.getDamageAfterArmor(player, source, ref, armor, toughness);
 
-        // Protection-family enchantments.
-        float protPoints = 0f;
-        try {
-            protPoints = EnchantmentHelperCompat.damageProtection(level, player, source);
-        } catch (Throwable ignored) {
-            // Enchantment lookup is best-effort; mitigation from armour still applies.
-        }
-        float afterProt = CombatRules.getDamageAfterMagicAbsorb(afterArmor, protPoints);
+        // Protection-family enchantments, likewise.
+        float protPoints = EnchantmentHelper.getDamageProtection(level, player, source);
+        float afterProt = ALCombatRules.getDamageAfterProtection(player, source, afterArmor, protPoints);
 
         // Resistance.
         double resistance = 0;
@@ -73,14 +72,6 @@ public final class DefenseMath {
         vars.put("effective_health", effectiveHealth);
         vars.put("damage_taken", afterResist);
         vars.put("reference_hit", (double) ref);
-    }
-
-    /** Isolates the enchantment call so a signature change degrades instead of crashing. */
-    private static final class EnchantmentHelperCompat {
-        static float damageProtection(ServerLevel level, ServerPlayer player, DamageSource source) {
-            return net.minecraft.world.item.enchantment.EnchantmentHelper
-                    .getDamageProtection(level, player, source);
-        }
     }
 
     private DefenseMath() {}
