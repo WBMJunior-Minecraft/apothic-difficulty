@@ -6,6 +6,7 @@ import java.util.Locale;
 
 import io.github.wbmjunior.apothicdifficulty.ADConfig;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -27,6 +28,8 @@ public final class ModifierFilter {
 
     private static List<String> patterns = List.of();
     private static List<String> lastRaw = null;
+    private static List<String> negativeScope = List.of();
+    private static List<String> lastNegativeRaw = null;
 
     /** Glob patterns from config, recompiled when the list changes. */
     private static List<String> patterns() {
@@ -41,6 +44,33 @@ public final class ModifierFilter {
             lastRaw = raw;
         }
         return patterns;
+    }
+
+    /** Attributes on which negative modifiers are disregarded. */
+    private static List<String> negativeScope() {
+        List<String> raw = new ArrayList<>(ADConfig.IGNORE_NEGATIVES_ON.get());
+        if (!raw.equals(lastNegativeRaw)) {
+            List<String> compiled = new ArrayList<>();
+            for (String s : raw) {
+                String trimmed = s.trim().toLowerCase(Locale.ROOT);
+                if (!trimmed.isEmpty()) compiled.add(trimmed);
+            }
+            negativeScope = compiled;
+            lastNegativeRaw = raw;
+        }
+        return negativeScope;
+    }
+
+    private static boolean ignoresNegatives(Holder<Attribute> attribute) {
+        List<String> scope = negativeScope();
+        if (scope.isEmpty()) return false;
+        ResourceLocation id = BuiltInRegistries.ATTRIBUTE.getKey(attribute.value());
+        if (id == null) return false;
+        String s = id.toString().toLowerCase(Locale.ROOT);
+        for (String pattern : scope) {
+            if (matches(s, pattern)) return true;
+        }
+        return false;
     }
 
     /** True if a modifier id matches any configured pattern ({@code *} wildcards allowed). */
@@ -82,12 +112,15 @@ public final class ModifierFilter {
     public static double valueExcludingIgnored(LivingEntity entity, Holder<Attribute> attribute) {
         AttributeInstance instance = entity.getAttribute(attribute);
         if (instance == null) return 0;
-        if (patterns().isEmpty()) return instance.getValue();
+        boolean dropNegatives = ignoresNegatives(attribute);
+        if (patterns().isEmpty() && !dropNegatives) return instance.getValue();
 
         // getModifiers(Operation) is not public, so group the full set ourselves.
         List<AttributeModifier> kept = new ArrayList<>();
         for (AttributeModifier modifier : instance.getModifiers()) {
-            if (!isIgnored(modifier.id())) kept.add(modifier);
+            if (isIgnored(modifier.id())) continue;
+            if (dropNegatives && modifier.amount() < 0) continue;
+            kept.add(modifier);
         }
 
         double value = instance.getBaseValue();
@@ -115,13 +148,20 @@ public final class ModifierFilter {
         List<String> out = new ArrayList<>();
         AttributeInstance instance = entity.getAttribute(attribute);
         if (instance == null) return out;
+        boolean dropNegatives = ignoresNegatives(attribute);
         for (AttributeModifier modifier : instance.getModifiers()) {
+            String why = "";
+            if (isIgnored(modifier.id())) {
+                why = "  [ignored: id]";
+            } else if (dropNegatives && modifier.amount() < 0) {
+                why = "  [ignored: negative]";
+            }
             out.add(String.format("%s %s%.3f %s%s",
                     modifier.id(),
                     modifier.amount() >= 0 ? "+" : "",
                     modifier.amount(),
                     modifier.operation().name(),
-                    isIgnored(modifier.id()) ? "  [IGNORED]" : ""));
+                    why));
         }
         return out;
     }

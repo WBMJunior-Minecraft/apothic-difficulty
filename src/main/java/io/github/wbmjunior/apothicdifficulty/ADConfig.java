@@ -32,6 +32,7 @@ public final class ADConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends String>> BINDINGS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> IGNORED_MODIFIERS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> CURSE_ADJUSTMENTS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> IGNORE_NEGATIVES_ON;
 
     // expressions
     public static final ModConfigSpec.ConfigValue<String> OFFENSE_EXPRESSION;
@@ -94,6 +95,27 @@ public final class ADConfig {
 
     /** Likewise empty; see {@code /apothicdifficulty modifiers}. */
     private static final List<String> DEFAULT_CURSE_ADJUSTMENTS = List.of();
+
+    /**
+     * Attributes on which negative modifiers are disregarded when measuring a player.
+     *
+     * <p>This is the general form of the curse problem, and it needs no list of ids. An item
+     * that reduces your armour is almost always charging you for power granted elsewhere, and
+     * a power-based system reading that reduction at face value would answer a deliberate
+     * handicap with gentler mobs.
+     *
+     * <p>Scoped to the core survival and damage stats on purpose. Genuine trade-off gear does
+     * exist — heavier armour that costs movement speed — and those trades belong in the
+     * score; it is specifically the stats a curse targets that should not be believed. The
+     * failure direction is deliberate too: disregarding a real drawback makes a player read
+     * slightly stronger and the world slightly harder, which is the safer way to be wrong.
+     */
+    private static final List<String> DEFAULT_IGNORE_NEGATIVES_ON = List.of(
+            "minecraft:generic.armor",
+            "minecraft:generic.armor_toughness",
+            "minecraft:generic.max_health",
+            "minecraft:generic.attack_damage"
+    );
 
     private static final String DEFAULT_OFFENSE =
             "(attack_damage + fire_damage + cold_damage) "
@@ -264,6 +286,13 @@ public final class ADConfig {
                          "turning the drawback into a discount.",
                          "Run '/apothicdifficulty modifiers <player>' to see the ids actually present.")
                 .defineList("ignoredModifiers", DEFAULT_IGNORED_MODIFIERS, o -> o instanceof String);
+        IGNORE_NEGATIVES_ON = b
+                .comment("", "Attributes whose negative modifiers are disregarded when measuring a",
+                         "player. Catches hardship items automatically, without naming any of them:",
+                         "a curse that debuffs armour no longer reads as weakness and no longer earns",
+                         "easier mobs. Leave empty to take every modifier at face value.")
+                .defineList("ignoreNegativeModifiersOn", DEFAULT_IGNORE_NEGATIVES_ON,
+                        o -> o instanceof String);
         CURSE_ADJUSTMENTS = b
                 .comment("", "Difficulty added when a modifier id is present: 'id_pattern = amount'.",
                          "The counterpart to the list above: having excluded a hardship item from the",
