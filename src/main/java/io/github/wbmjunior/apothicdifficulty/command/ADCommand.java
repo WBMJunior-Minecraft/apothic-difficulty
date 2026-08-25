@@ -45,6 +45,31 @@ public final class ADCommand {
                     return 1;
                 })));
 
+        // Diagnostic: shows every attribute modifier on a player, with ids, so the
+        // exclusion and adjustment lists can be written against what is really there.
+        root.then(Commands.literal("modifiers")
+                .then(Commands.argument("target", EntityArgument.player()).executes(ctx -> {
+                    ServerPlayer target = EntityArgument.getPlayer(ctx, "target");
+                    CommandSourceStack src = ctx.getSource();
+                    int[] shown = {0};
+                    for (var attribute : net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE) {
+                        var holder = net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE
+                                .wrapAsHolder(attribute);
+                        if (!target.getAttributes().hasAttribute(holder)) continue;
+                        var lines = io.github.wbmjunior.apothicdifficulty.power.ModifierFilter
+                                .describeModifiers(target, holder);
+                        if (lines.isEmpty()) continue;
+                        var id = net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getKey(attribute);
+                        src.sendSuccess(() -> Component.literal("§e" + id), false);
+                        for (String line : lines) {
+                            shown[0]++;
+                            src.sendSuccess(() -> Component.literal("  §7" + line), false);
+                        }
+                    }
+                    src.sendSuccess(() -> Component.literal(shown[0] + " modifier(s) total"), false);
+                    return 1;
+                })));
+
         root.then(Commands.literal("reload").executes(ctx -> {
             Expressions.reload();
             ctx.getSource().sendSuccess(() -> Component.literal("Apothic Difficulty expressions reloaded."), true);

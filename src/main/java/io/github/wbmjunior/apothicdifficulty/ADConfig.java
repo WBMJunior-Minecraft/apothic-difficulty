@@ -30,6 +30,8 @@ public final class ADConfig {
 
     // attributes -> variables
     public static final ModConfigSpec.ConfigValue<List<? extends String>> BINDINGS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> IGNORED_MODIFIERS;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> CURSE_ADJUSTMENTS;
 
     // expressions
     public static final ModConfigSpec.ConfigValue<String> OFFENSE_EXPRESSION;
@@ -83,6 +85,15 @@ public final class ADConfig {
             "overheal = apothic_attributes:overheal = 0.0",
             "healing_received = apothic_attributes:healing_received = 1.0"
     );
+
+    /**
+     * Left empty by default: exclusions are pack-specific, and guessing at ids nobody has
+     * would be worse than leaving it to the diagnostic command to reveal the real ones.
+     */
+    private static final List<String> DEFAULT_IGNORED_MODIFIERS = List.of();
+
+    /** Likewise empty; see {@code /apothicdifficulty modifiers}. */
+    private static final List<String> DEFAULT_CURSE_ADJUSTMENTS = List.of();
 
     private static final String DEFAULT_OFFENSE =
             "(attack_damage + fire_damage + cold_damage) "
@@ -245,6 +256,20 @@ public final class ADConfig {
                   "have are harmless. Add magic damage types or defense stats here as they appear.")
                 .push("attributes");
         BINDINGS = b.defineList("bindings", DEFAULT_BINDINGS, o -> o instanceof String s && s.contains("="));
+        IGNORED_MODIFIERS = b
+                .comment("", "Attribute modifiers to leave out when measuring a player, as id",
+                         "patterns ('*' wildcards allowed). Use this for items that exist to make",
+                         "the game harder: they usually work by applying negative modifiers, which",
+                         "a power-based system would read as weakness and answer with easier mobs -",
+                         "turning the drawback into a discount.",
+                         "Run '/apothicdifficulty modifiers <player>' to see the ids actually present.")
+                .defineList("ignoredModifiers", DEFAULT_IGNORED_MODIFIERS, o -> o instanceof String);
+        CURSE_ADJUSTMENTS = b
+                .comment("", "Difficulty added when a modifier id is present: 'id_pattern = amount'.",
+                         "The counterpart to the list above: having excluded a hardship item from the",
+                         "power maths, this is where you make it raise difficulty as intended.")
+                .defineList("curseAdjustments", DEFAULT_CURSE_ADJUSTMENTS,
+                        o -> o instanceof String s && s.contains("="));
         b.pop();
 
         b.comment("Expressions.",

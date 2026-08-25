@@ -54,7 +54,7 @@ public final class PlayerPower {
         vars.put("distance_from_spawn", horizontalDistanceFromSpawn(player));
         vars.put("depth_below_64", Math.max(0, 64 - player.getY()));
 
-        double difficulty = ex.playerDifficulty(vars);
+        double difficulty = ex.playerDifficulty(vars) + CurseAdjustments.totalFor(player);
 
         if (ADConfig.LOG_EVALUATIONS.get()) {
             ApothicDifficulty.LOGGER.info("{}: offense={} defense={} power={} difficulty={}",

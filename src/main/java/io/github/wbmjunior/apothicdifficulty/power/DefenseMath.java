@@ -38,8 +38,10 @@ public final class DefenseMath {
         DamageSource source = level.damageSources().generic();
 
         float ref = (float) Math.max(1.0, referenceHit);
-        float armor = (float) player.getAttributeValue(Attributes.ARMOR);
-        float toughness = (float) player.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+        // Filtered, so an item whose whole purpose is to debuff the wearer cannot make
+        // them register as weak and earn gentler mobs.
+        float armor = (float) ModifierFilter.valueExcludingIgnored(player, Attributes.ARMOR);
+        float toughness = (float) ModifierFilter.valueExcludingIgnored(player, Attributes.ARMOR_TOUGHNESS);
 
         // Armour and toughness, through Apothic Attributes' own (configurable) curve.
         float afterArmor = ALCombatRules.getDamageAfterArmor(player, source, ref, armor, toughness);

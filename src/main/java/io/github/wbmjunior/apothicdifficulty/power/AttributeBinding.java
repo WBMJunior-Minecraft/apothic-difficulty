@@ -88,6 +88,6 @@ public final class AttributeBinding {
         if (holder == null || !entity.getAttributes().hasAttribute(holder)) {
             return fallback;
         }
-        return entity.getAttributeValue(holder);
+        return ModifierFilter.valueExcludingIgnored(entity, holder);
     }
 }
