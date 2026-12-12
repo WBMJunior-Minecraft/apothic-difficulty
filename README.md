@@ -107,4 +107,8 @@ Operators: `+ - * / % ^ < <= > >= == != && ||`.
 The player readout also lists the hearts that player has refined.
 
 Requires [Apothic Attributes](https://modrinth.com/mod/apothic-attributes). Because refinement
-adds registered items, clients need this mod installed too. MIT licensed.
+adds registered items, clients need this mod installed too.
+
+## License
+
+LGPL-3.0-only. See [LICENSE.md](LICENSE.md) and [COPYING](COPYING). By Wesley and Claude.
